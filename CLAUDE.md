@@ -15,11 +15,11 @@ Widget iPhone (app Scriptable, JavaScript) yang mengubah data cuaca jadi saran s
 
 ## Status
 
-Versi pertama sudah tampil benar di iPhone (preview medium). Lima tema sudah ditambahkan dan tes logika lulus, tapi tema belum dicoba di iPhone.
+Versi pertama sudah tampil benar di iPhone (preview medium). Tujuh tema dan menu tema lewat tap widget sudah ditambahkan. Tes logika lulus, tapi tema dan menu belum dicoba di iPhone.
 
 ## Langkah berikut
 
-1. Pengguna mencoba kelima tema di iPhone dan memilih tema bawaan.
+1. Pengguna mencoba semua tema dan menu tap di iPhone dan memilih tema bawaan.
 2. Tambah screenshot ke README dan pilih lisensi.
 3. `git init`, commit, lalu buat repo GitHub (tanya nama dan visibilitas dulu).
 4. Ide lanjutan: widget Lock Screen, dan catat ramalan lalu bandingkan dengan kejadian nyata untuk mengukur akurasi saran.

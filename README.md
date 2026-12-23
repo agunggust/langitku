@@ -41,8 +41,15 @@ Kolom Parameter bersifat opsional:
 | `batik` | Motif kawung emas, cokelat di siang hari dan biru tua di malam hari |
 | `poster` | Warna blok tebal dengan matahari atau bulan besar |
 | `hitam` | Latar hitam dengan busur posisi matahari atau bulan |
+| `kucing` | Kucing yang memakai barang sesuai saran: payung, masker, atau kacamata hitam. Malam hari tidur |
+| `mochi` | Matahari, awan, atau bulan berwajah lucu |
 
-Jalankan script di dalam app untuk mencoba semua tema. Tema bawaan bisa diganti di `CONFIG.theme`.
+Cara ganti tema:
+
+- Tap widget di Home Screen, lalu pilih dari menu. Pilihan berlaku untuk widget itu. Widget lain dengan parameter yang sama ikut berganti.
+- Jalankan script dari dalam app. Pilihan berlaku untuk semua widget.
+
+Pilihan dari menu mengalahkan tema di Parameter. Widget di Home Screen baru berganti saat iOS memperbaruinya, jadi bisa ada jeda. Tema bawaan bisa diganti di `CONFIG.theme`.
 
 ## Aturan saran
 

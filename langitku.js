@@ -9,8 +9,8 @@
 //   ||bukit        ikut lokasi HP, tema bukit
 //   Tokyo|en|batik kota, bahasa, tema
 //
-// Tema: langit, bukit, batik, poster, hitam
-// Jalankan script di dalam app untuk mencoba semua tema.
+// Tema: langit, bukit, batik, poster, hitam, kucing, mochi
+// Ganti tema: tap widget, lalu pilih dari menu.
 
 const CONFIG = {
   theme: "langit", // dipakai kalau parameter tidak menyebut tema
@@ -39,7 +39,9 @@ const TEXT = {
     old: "Data lama",
     error: "Data belum bisa diambil. Cek internet, izin lokasi, atau nama kota.",
     here: "Lokasi kamu",
-    pickTheme: "Pilih tema untuk dicoba",
+    pickOne: "Tema untuk widget ini",
+    pickAll: "Tema untuk semua widget",
+    delay: "Widget di Home Screen berganti saat iOS memperbaruinya.",
     close: "Selesai",
   },
   en: {
@@ -56,12 +58,14 @@ const TEXT = {
     old: "Old data",
     error: "Could not load data. Check internet, location access or city name.",
     here: "Your location",
-    pickTheme: "Pick a theme to try",
+    pickOne: "Theme for this widget",
+    pickAll: "Theme for all widgets",
+    delay: "The Home Screen widget changes when iOS refreshes it.",
     close: "Done",
   },
 }
 
-const THEME_NAMES = ["langit", "bukit", "batik", "poster", "hitam"]
+const THEME_NAMES = ["langit", "bukit", "batik", "poster", "hitam", "kucing", "mochi"]
 
 // ---------- Logika murni (bisa dites di Node) ----------
 
@@ -73,6 +77,31 @@ function parseParam(raw) {
     city: city || "",
     lang: code === "en" ? "en" : "id",
     theme: THEME_NAMES.includes(name) ? name : CONFIG.theme,
+  }
+}
+
+// Urutan: pilihan untuk widget ini, pilihan untuk semua widget, lalu parameter.
+// picks: { all: tema, one: { parameter: tema } }
+function chooseTheme(picks, param) {
+  const saved = [picks?.one?.[param || ""], picks?.all].find((x) => THEME_NAMES.includes(x))
+  return saved || parseParam(param).theme
+}
+
+// param null berarti script dijalankan dari app, jadi berlaku untuk semua widget.
+function savePick(picks, param, theme) {
+  if (param == null) return { all: theme, one: {} }
+  return { ...picks, one: { ...picks?.one, [param]: theme } }
+}
+
+// Barang yang dipakai kucing, sesuai saran.
+function outfit(advice, isDay) {
+  const has = (...icons) => advice.some((a) => icons.includes(a.icon))
+  const umbrella = has("umbrella.fill")
+  return {
+    umbrella,
+    mask: has("aqi.high", "aqi.medium"),
+    glasses: isDay && has("sun.max.fill"),
+    asleep: !isDay && !umbrella,
   }
 }
 
@@ -208,6 +237,11 @@ function readCache(path) {
   } catch (e) {
     return null
   }
+}
+
+function picksPath() {
+  const fm = FileManager.local()
+  return fm.joinPath(fm.documentsDirectory(), "langitku-tema.json")
 }
 
 async function findPlace(city, lang, cached) {
@@ -522,6 +556,176 @@ function paintHitam(ctx, W, H, scene, family) {
   else crescent(ctx, px, py, small ? 6 : 9, hex)
 }
 
+// ---------- Tema lucu ----------
+
+function oval(ctx, x, y, rx, ry, hex, alpha = 1) {
+  ctx.setFillColor(new Color(hex, alpha))
+  ctx.fillEllipse(new Rect(x - rx, y - ry, rx * 2, ry * 2))
+}
+
+function arcPoints(x, y, rx, ry, from, to) {
+  const points = []
+  for (let i = 0; i <= 24; i++) {
+    const t = from + ((to - from) * i) / 24
+    points.push([x + rx * Math.cos(t), y + ry * Math.sin(t)])
+  }
+  return points
+}
+
+// Mata, pipi, dan mulut. s = jarak mata dari tengah.
+function face(ctx, x, y, s, mood) {
+  const dark = "#40303a"
+  const pen = new Color(dark)
+  for (const side of [-1, 1]) {
+    const ex = x + side * s
+    if (mood === "sleep") line(ctx, arcPoints(ex, y, s * 0.28, s * 0.22, 0.2, Math.PI - 0.2), pen, s * 0.12)
+    else {
+      oval(ctx, ex, y, s * 0.2, s * 0.25, dark)
+      oval(ctx, ex + s * 0.07, y - s * 0.09, s * 0.07, s * 0.07, "#ffffff")
+    }
+    if (mood === "grumpy")
+      line(ctx, [[ex + side * s * 0.32, y - s * 0.55], [ex - side * s * 0.22, y - s * 0.32]], pen, s * 0.12)
+    oval(ctx, x + side * s * 1.42, y + s * 0.42, s * 0.27, s * 0.16, "#ff8fa3", 0.7)
+  }
+  if (mood === "grumpy") line(ctx, arcPoints(x, y + s * 0.62, s * 0.22, s * 0.18, Math.PI, Math.PI * 2), pen, s * 0.12)
+  else line(ctx, arcPoints(x, y + s * 0.3, s * 0.24, s * 0.24, 0.1, Math.PI - 0.1), pen, s * 0.12)
+}
+
+function cuteColors(scene) {
+  if (!scene.isDay) return { paper: "#393565", ground: "#28254c", ink: "#fff3df", mark: "#ffc9d6" }
+  if (isGloomy(scene)) return { paper: "#c5daf0", ground: "#95b6d8", ink: "#27344f", mark: "#27344f" }
+  if (scene.phase !== "day") return { paper: "#ffc9b5", ground: "#f09f8e", ink: "#4d2533", mark: "#4d2533" }
+  return { paper: "#c9eddb", ground: "#8ecfae", ink: "#1f4437", mark: "#1f4437" }
+}
+
+function umbrella(ctx, x, y, r) {
+  line(ctx, [[x + r * 0.62, y], [x + r * 0.62, y + r * 1.75]], new Color("#7a4b3a"), r * 0.07)
+  polygon(ctx, arcPoints(x, y, r, r * 0.72, Math.PI, Math.PI * 2), new Color("#ff6f7d"))
+  polygon(ctx, arcPoints(x, y, r * 0.36, r * 0.72, Math.PI, Math.PI * 2), new Color("#ff97a0"))
+  dot(ctx, x, y - r * 0.74, r * 0.06, new Color("#7a4b3a"))
+}
+
+// x, y = tengah kepala. r = tinggi setengah kepala.
+function cat(ctx, x, y, r, wear) {
+  const fur = "#f5a34d"
+  const shade = "#d97f2e"
+  const dark = new Color("#40303a")
+  if (wear.umbrella) umbrella(ctx, x, y - r * 0.85, r * 1.42)
+  oval(ctx, x, y + r * 1.35, r * 0.85, r, fur)
+  for (const side of [-1, 1]) {
+    const ear = (k) => [[1.02, -0.1], [0.92, -1.2], [0.22, -0.8]].map(([a, b]) => [
+      x + side * r * (0.62 + (a - 0.62) * k),
+      y + r * (-0.62 + (b + 0.62) * k),
+    ])
+    polygon(ctx, ear(1), new Color(fur))
+    polygon(ctx, ear(0.55), new Color("#ffb9b0"))
+  }
+  oval(ctx, x, y, r * 1.12, r * 0.92, fur)
+  for (const k of [-1, 0, 1])
+    line(ctx, [[x + k * r * 0.2, y - r * 0.84], [x + k * r * 0.17, y - r * (k ? 0.6 : 0.5)]], new Color(shade), r * 0.09)
+  oval(ctx, x, y + r * 0.38, r * 0.46, r * 0.32, "#fff1dd")
+
+  const s = r * 0.5
+  for (const side of [-1, 1]) {
+    const ex = x + side * s
+    const ey = y - r * 0.02
+    if (wear.asleep) line(ctx, arcPoints(ex, ey, r * 0.16, r * 0.12, 0.2, Math.PI - 0.2), dark, r * 0.07)
+    else if (!wear.glasses) {
+      oval(ctx, ex, ey, r * 0.12, r * 0.15, "#40303a")
+      oval(ctx, ex + r * 0.04, ey - r * 0.06, r * 0.045, r * 0.045, "#ffffff")
+    }
+    oval(ctx, x + side * r * 0.76, y + r * 0.27, r * 0.15, r * 0.09, "#ff7f7f", 0.6)
+    for (const k of [0, 1])
+      line(ctx, [[x + side * r * 0.86, y + r * (0.36 + k * 0.14)], [x + side * r * 1.32, y + r * (0.28 + k * 0.24)]], new Color("#ffffff", 0.85), r * 0.035)
+  }
+  if (wear.glasses) {
+    line(ctx, [[x - r * 0.95, y - r * 0.12], [x + r * 0.95, y - r * 0.12]], new Color("#2b2233"), r * 0.08)
+    for (const side of [-1, 1]) {
+      oval(ctx, x + side * s, y, r * 0.33, r * 0.26, "#2b2233")
+      line(ctx, [[x + side * s - r * 0.14, y + r * 0.06], [x + side * s, y - r * 0.12]], new Color("#ffffff", 0.7), r * 0.05)
+    }
+  }
+  if (wear.mask) {
+    for (const k of [0.24, 0.6])
+      line(ctx, [[x - r * 0.96, y + r * 0.2], [x - r * 0.4, y + r * k], [x + r * 0.4, y + r * k], [x + r * 0.96, y + r * 0.2]], new Color("#ffffff"), r * 0.045)
+    oval(ctx, x, y + r * 0.45, r * 0.52, r * 0.33, "#ffffff")
+    for (const k of [0.36, 0.5])
+      line(ctx, [[x - r * 0.26, y + r * k], [x + r * 0.26, y + r * k]], new Color("#b9cfe0"), r * 0.04)
+  } else {
+    oval(ctx, x, y + r * 0.23, r * 0.09, r * 0.065, "#e2616f")
+    for (const side of [-1, 1])
+      line(ctx, arcPoints(x + side * r * 0.12, y + r * 0.34, r * 0.12, r * 0.12, 0.1, Math.PI - 0.1), dark, r * 0.055)
+  }
+}
+
+// Kucing mengintip dari balik meja dan memakai barang yang disarankan.
+function paintKucing(ctx, W, H, scene, family) {
+  const c = cuteColors(scene)
+  ctx.setFillColor(new Color(c.paper))
+  ctx.fillRect(new Rect(0, 0, W, H))
+  const { x, y, r, table } = {
+    small: { x: 143, y: 131, r: 14, table: 146 },
+    large: { x: 250, y: 280, r: 56, table: 340 },
+  }[family] || { x: 302, y: 104, r: 32, table: 138 }
+  if (!scene.isDay) stars(ctx, W, table, family === "large" ? 60 : 30)
+  if (isWet(scene) && family !== "small")
+    for (let i = 0; i < 16; i++) {
+      const px = W * 0.7 + ((i * 41) % (W * 0.3))
+      const py = family === "medium" ? (i * 37) % table : table * 0.55 + ((i * 37) % (table * 0.45))
+      if (scene.kind === "snow") dot(ctx, px, py, 1.6, new Color("#ffffff"))
+      else line(ctx, [[px, py], [px - 2, py + 8]], new Color(scene.isDay ? "#6f9fd0" : "#8f9ae0"), 1.6)
+    }
+  cat(ctx, x, y, r, scene.wear)
+  if (scene.wear.asleep)
+    for (const [i, k] of [0.2, 0.28, 0.36].entries()) {
+      const zx = x + r * (0.95 + i * 0.13)
+      const zy = y - r * (1.05 + i * 0.48)
+      const z = r * k
+      line(ctx, [[zx, zy], [zx + z, zy], [zx, zy + z], [zx + z, zy + z]], new Color(c.ink), r * 0.07)
+    }
+  ctx.setFillColor(new Color(c.ground))
+  ctx.fillRect(new Rect(0, table, W, H - table))
+  for (const side of [-1, 1]) oval(ctx, x + side * r * 0.62, table, r * 0.27, r * 0.19, "#fff1dd")
+}
+
+// Matahari, awan, atau bulan berwajah.
+function paintMochi(ctx, W, H, scene, family) {
+  const c = cuteColors(scene)
+  const paper = scene.isDay && !isGloomy(scene) && scene.phase === "day" ? "#ffd6e2" : c.paper
+  ctx.setFillColor(new Color(paper))
+  ctx.fillRect(new Rect(0, 0, W, H))
+  for (let row = 0; row * 17 < H + 17; row++)
+    for (let px = row % 2 ? 17 : 0; px < W + 17; px += 34)
+      dot(ctx, px, row * 17, 2.2, new Color("#ffffff", scene.isDay ? 0.35 : 0.07))
+
+  const { x, y, r } = {
+    small: { x: 136, y: 136, r: 19 },
+    large: { x: 245, y: 256, r: 68 },
+  }[family] || { x: 300, y: 62, r: 36 }
+  if (scene.kind !== "clear") {
+    const cy = y + r * 0.55
+    if (scene.kind === "partly") dot(ctx, x + r * 0.62, y - r * 0.55, r * 0.55, new Color(scene.isDay ? "#ffc845" : "#ffedb8"))
+    cloud(ctx, x, cy, r * 1.25, scene.isDay ? "#ffffff" : "#c9c6ee")
+    face(ctx, x, cy - r * 0.55, r * 0.34, scene.kind === "storm" ? "grumpy" : scene.isDay ? "happy" : "sleep")
+    if (isWet(scene)) fallFrom(ctx, x, cy, r * 1.05, scene, scene.isDay ? "#4f8fd6" : "#9fb0ff")
+    return
+  }
+  if (scene.isDay) {
+    for (let i = 0; i < 12; i++) {
+      const t = (i / 12) * Math.PI * 2
+      dot(ctx, x + r * Math.cos(t), y + r * Math.sin(t), r * 0.19, new Color("#ff9f5a"))
+    }
+    dot(ctx, x, y, r * 0.9, new Color("#ffcf4d"))
+    face(ctx, x, y - r * 0.05, r * 0.36, "happy")
+  } else {
+    stars(ctx, W, H * 0.8, 30)
+    dot(ctx, x, y, r * 0.95, new Color("#ffedb8"))
+    dot(ctx, x + r * 0.45, y - r * 0.55, r * 0.14, new Color("#efd48c"))
+    dot(ctx, x - r * 0.2, y - r * 0.68, r * 0.09, new Color("#efd48c"))
+    face(ctx, x, y, r * 0.36, "sleep")
+  }
+}
+
 // Warna ikon saran khusus tema hitam.
 const ICON_COLORS = {
   "umbrella.fill": "#5ab8ff",
@@ -543,6 +747,7 @@ function getTheme(name, scene) {
     moon: "#e6eaff",
     skyIcon: true,
     shadow: false,
+    keepClear: 0, // lebar kanan (medium) yang tidak boleh kena teks saran
     big: (n) => Font.boldRoundedSystemFont(n),
     title: (n) => Font.semiboldRoundedSystemFont(n),
     body: (n) => Font.mediumRoundedSystemFont(n),
@@ -573,6 +778,19 @@ function getTheme(name, scene) {
       big: (n) => Font.blackSystemFont(n),
       title: (n) => Font.heavySystemFont(n),
       body: (n) => Font.semiboldSystemFont(n),
+    }
+  }
+  if (name === "kucing" || name === "mochi") {
+    const c = cuteColors(scene)
+    return {
+      ...base,
+      paint: name === "kucing" ? paintKucing : paintMochi,
+      ink: c.ink,
+      temp: c.ink,
+      icon: () => c.mark,
+      sun: scene.isDay ? c.ink : "#ffd75e",
+      moon: c.ink,
+      keepClear: 86,
     }
   }
   if (name === "hitam")
@@ -619,19 +837,23 @@ function addText(stack, text, font, theme, { opacity = 1, color = theme.ink } = 
   return el
 }
 
-function drawWidget(data, lang, family, themeName) {
+function drawWidget(data, lang, family, themeName, tapUrl) {
   const t = TEXT[lang]
   const w = new ListWidget()
   w.refreshAfterDate = new Date(Date.now() + CONFIG.refreshMinutes * 60000)
   w.setPadding(14, 14, 12, 14)
+  if (tapUrl) w.url = tapUrl
 
   if (!data) {
-    const scene = { kind: "clear", phase: "night", isDay: false, progress: 0.5 }
+    const scene = { kind: "clear", phase: "night", isDay: false, progress: 0.5, wear: outfit([], false) }
     const theme = getTheme(themeName, scene)
     w.backgroundImage = paintBackground(theme, scene, family)
     addText(w, "Langitku", theme.title(14), theme)
+    w.addSpacer(6)
+    const row = w.addStack()
+    addText(row, t.error, theme.body(12), theme)
+    if (family === "medium") row.addSpacer(110) // jangan menimpa gambar
     w.addSpacer()
-    addText(w, t.error, theme.body(12), theme)
     return w
   }
 
@@ -641,11 +863,11 @@ function drawWidget(data, lang, family, themeName) {
   const offset = weather.utc_offset_seconds
   const now = Date.now() / 1000
   const scene = skyScene(weather, now)
-  const theme = getTheme(themeName, scene)
-  w.backgroundImage = paintBackground(theme, scene, family)
-
   const max = small ? 2 : family === "large" ? 5 : 3
   const advice = buildAdvice(weather, air, now, lang).slice(0, max)
+  scene.wear = outfit(advice, scene.isDay)
+  const theme = getTheme(themeName, scene)
+  w.backgroundImage = paintBackground(theme, scene, family)
 
   const head = w.addStack()
   head.centerAlignContent()
@@ -678,6 +900,8 @@ function drawWidget(data, lang, family, themeName) {
     addIcon(row, a.icon, 14, theme.icon(a.icon))
     row.addSpacer(6)
     addText(row, a.text, theme.body(small ? 11 : 13), theme).lineLimit = small ? 2 : 1
+    if (small && theme.keepClear) row.addSpacer(24)
+    if (family === "medium" && theme.keepClear) row.addSpacer(theme.keepClear)
     w.addSpacer(3)
   }
 
@@ -699,28 +923,49 @@ function drawWidget(data, lang, family, themeName) {
   return w
 }
 
+// Tap widget membuka script ini lagi, sambil membawa parameter dan ukurannya.
+function tapUrl(param, family) {
+  const url = URLScheme.forRunningScript()
+  const query = `param=${encodeURIComponent(param || "")}&family=${family}`
+  return url + (url.includes("?") ? "&" : "?") + query
+}
+
 async function main() {
-  const { city, lang, theme } = parseParam(args.widgetParameter)
-  const data = await loadData(city, lang)
   if (config.runsInWidget) {
-    Script.setWidget(drawWidget(data, lang, config.widgetFamily || "medium", theme))
+    const param = args.widgetParameter
+    const family = config.widgetFamily || "medium"
+    const { city, lang } = parseParam(param)
+    const theme = chooseTheme(readCache(picksPath()), param)
+    const data = await loadData(city, lang)
+    Script.setWidget(drawWidget(data, lang, family, theme, tapUrl(param, family)))
   } else {
-    await tryThemes(data, lang)
+    const query = args.queryParameters || {}
+    await themeMenu(query.param ?? args.widgetParameter ?? null, query.family || "medium")
   }
   Script.complete()
 }
 
-// Di dalam app: pilih tema, lihat, tutup, lalu pilih lagi.
-async function tryThemes(data, lang) {
+// Pilihan langsung disimpan, lalu contohnya ditampilkan. Tutup contoh untuk memilih lagi.
+async function themeMenu(param, family) {
+  const { city, lang } = parseParam(param)
+  const t = TEXT[lang]
+  const loading = loadData(city, lang)
   while (true) {
+    const picks = readCache(picksPath())
+    const current = chooseTheme(picks, param)
     const menu = new Alert()
-    menu.title = "Langitku"
-    menu.message = TEXT[lang].pickTheme
-    for (const name of THEME_NAMES) menu.addAction(name)
-    menu.addCancelAction(TEXT[lang].close)
+    menu.title = param == null ? t.pickAll : t.pickOne
+    menu.message = t.delay
+    for (const name of THEME_NAMES) menu.addAction(name === current ? `✓ ${name}` : name)
+    menu.addCancelAction(t.close)
     const pick = await menu.presentSheet()
     if (pick < 0) return
-    await drawWidget(data, lang, "medium", THEME_NAMES[pick]).presentMedium()
+    const theme = THEME_NAMES[pick]
+    FileManager.local().writeString(picksPath(), JSON.stringify(savePick(picks, param, theme)))
+    const widget = drawWidget(await loading, lang, family, theme)
+    if (family === "small") await widget.presentSmall()
+    else if (family === "large") await widget.presentLarge()
+    else await widget.presentMedium()
   }
 }
 
@@ -735,6 +980,9 @@ else
     buildAdvice,
     skyIcon,
     skyScene,
+    chooseTheme,
+    savePick,
+    outfit,
     weatherUrl,
     airUrl,
   }

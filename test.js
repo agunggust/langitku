@@ -1,7 +1,7 @@
 // Jalankan: node --test
 const test = require("node:test")
 const assert = require("node:assert")
-const { CONFIG, parseParam, clock, buildAdvice, skyIcon, skyScene } = require("./langitku.js")
+const { CONFIG, parseParam, clock, buildAdvice, skyIcon, skyScene, chooseTheme, savePick, outfit } = require("./langitku.js")
 
 const WIB = 7 * 3600
 const NOW = Date.UTC(2026, 11, 23, 2, 10) / 1000 // 09.10 WIB
@@ -99,4 +99,28 @@ test("ikon", () => {
   assert.equal(skyIcon(0, false), "moon.stars.fill")
   assert.equal(skyIcon(61, true), "cloud.rain.fill")
   assert.equal(skyIcon(95, true), "cloud.bolt.rain.fill")
+})
+
+test("pilihan tema", () => {
+  assert.equal(chooseTheme(null, null), CONFIG.theme)
+  assert.equal(chooseTheme(null, "||batik"), "batik")
+  // Pilihan lewat tap hanya untuk widget itu, dan mengalahkan parameternya.
+  const one = savePick(null, "||batik", "kucing")
+  assert.equal(chooseTheme(one, "||batik"), "kucing")
+  assert.equal(chooseTheme(one, "Tokyo||poster"), "poster")
+  // Widget tanpa parameter juga bisa punya pilihan sendiri.
+  assert.equal(chooseTheme(savePick(one, "", "mochi"), null), "mochi")
+  // Pilihan dari app berlaku untuk semua widget.
+  const all = savePick(one, null, "hitam")
+  assert.equal(chooseTheme(all, "||batik"), "hitam")
+  assert.equal(chooseTheme({ all: "sudah-dihapus" }, "||batik"), "batik")
+})
+
+test("kucing memakai barang sesuai saran", () => {
+  const icons = (...names) => names.map((icon) => ({ icon }))
+  const none = { umbrella: false, mask: false, glasses: false, asleep: false }
+  assert.deepEqual(outfit([], true), none)
+  assert.deepEqual(outfit([], false), { ...none, asleep: true })
+  assert.deepEqual(outfit(icons("umbrella.fill"), false), { ...none, umbrella: true })
+  assert.deepEqual(outfit(icons("aqi.high", "sun.max.fill"), true), { ...none, mask: true, glasses: true })
 })
