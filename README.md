@@ -29,6 +29,20 @@ Kolom Parameter bersifat opsional:
 | `Samarinda` | Kota Samarinda |
 | `Tokyo\|en` | Kota Tokyo, bahasa Inggris |
 | `\|en` | Lokasi HP, bahasa Inggris |
+| `\|\|bukit` | Lokasi HP, tema bukit |
+| `Tokyo\|en\|batik` | Kota Tokyo, bahasa Inggris, tema batik |
+
+## Tema
+
+| Tema | Tampilan |
+|---|---|
+| `langit` (bawaan) | Gambar cuaca saat ini, warna langit ikut fajar, siang, senja, dan malam |
+| `bukit` | Siluet perbukitan berlapis, warnanya ikut waktu |
+| `batik` | Motif kawung emas, cokelat di siang hari dan biru tua di malam hari |
+| `poster` | Warna blok tebal dengan matahari atau bulan besar |
+| `hitam` | Latar hitam dengan busur posisi matahari atau bulan |
+
+Jalankan script di dalam app untuk mencoba semua tema. Tema bawaan bisa diganti di `CONFIG.theme`.
 
 ## Aturan saran
 

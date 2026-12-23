@@ -1,7 +1,7 @@
 // Jalankan: node --test
 const test = require("node:test")
 const assert = require("node:assert")
-const { parseParam, clock, buildAdvice, skyIcon } = require("./langitku.js")
+const { CONFIG, parseParam, clock, buildAdvice, skyIcon, skyScene } = require("./langitku.js")
 
 const WIB = 7 * 3600
 const NOW = Date.UTC(2026, 11, 23, 2, 10) / 1000 // 09.10 WIB
@@ -24,9 +24,31 @@ const air = (us_aqi) => ({ current: { us_aqi } })
 const texts = (w, a, now = NOW) => buildAdvice(w, a, now, "id").map((x) => x.text)
 
 test("parameter", () => {
-  assert.deepEqual(parseParam(null), { city: "", lang: "id" })
-  assert.deepEqual(parseParam("Tokyo|en"), { city: "Tokyo", lang: "en" })
-  assert.deepEqual(parseParam("|EN"), { city: "", lang: "en" })
+  const theme = CONFIG.theme
+  assert.deepEqual(parseParam(null), { city: "", lang: "id", theme })
+  assert.deepEqual(parseParam("Tokyo|en"), { city: "Tokyo", lang: "en", theme })
+  assert.deepEqual(parseParam("|EN"), { city: "", lang: "en", theme })
+  assert.deepEqual(parseParam("||Batik"), { city: "", lang: "id", theme: "batik" })
+  assert.equal(parseParam("||salah").theme, theme)
+})
+
+test("suasana langit", () => {
+  const rise = HOUR0 + 5.5 * 3600
+  const set = HOUR0 + 18 * 3600
+  const at = (hour, is_day) =>
+    skyScene(
+      {
+        current: { weather_code: 61, is_day },
+        daily: { sunrise: [rise, rise + 86400], sunset: [set, set + 86400] },
+      },
+      HOUR0 + hour * 3600
+    )
+  assert.deepEqual(at(11.75, 1), { kind: "rain", phase: "day", isDay: true, progress: 0.5 })
+  assert.equal(at(5.6, 1).phase, "dawn")
+  assert.equal(at(17.8, 1).phase, "dusk")
+  assert.equal(at(23.75, 0).phase, "night")
+  assert.equal(at(23.75, 0).progress, 0.5)
+  assert.ok(at(3, 0).progress > 0.5)
 })
 
 test("jam ikut zona waktu tempat", () => {
