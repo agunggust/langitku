@@ -62,6 +62,17 @@ Efek panas muncul saat siang, langit cerah atau berawan sebagian, dan suhu teras
 
 Untuk melihat semua animasi tanpa menunggu cuacanya, pilih "Contoh animasi" di menu.
 
+## Versi Claude
+
+Folder `claude/` berisi versi untuk widget app Claude, tanpa Scriptable. Perlu iOS 26.4 ke atas dan app Claude terbaru.
+
+- `widget.js` adalah kodenya, `widget.json` adalah keterangannya (host, lokasi, pembaruan).
+- Ada tiga tema: `kucing`, `mochi`, dan `langit`. Ganti lewat tombol palet di widget.
+- Lokasi selalu dari HP, teks hanya bahasa Indonesia, dan tidak ada layar animasi.
+- File ini tidak bisa ditempel ke Scriptable. Pemasangannya lewat artifact di Claude.
+
+Kode kedua versi terpisah, jadi perubahan di satu versi tidak ikut ke versi lain.
+
 ## Aturan saran
 
 | Saran | Syarat |

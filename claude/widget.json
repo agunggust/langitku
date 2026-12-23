@@ -1,0 +1,21 @@
+{"skill": "f20da9d1.dd2cc87c", "harness": "1.1", 
+  "name": "Langitku",
+  "prompt": "Widget cuaca Langitku langsung dari Claude: suhu, terasa, AQI, saran bawa payung, masker, sunscreen, atau minum, jam matahari terbit dan terbenam dengan ikon matahari dan bulan, ikut lokasi HP. Tombol ganti tema di widget: kucing, mochi, langit. Lucu. Hujan terlihat hujan, panas terik terlihat membakar.",
+  "look": {
+    "level": 4,
+    "style": "Langit hidup",
+    "idea": "What to bring today, by the weather",
+    "hero": "The temperature, with a cat or sky that wears the advice",
+    "archetype": "picture",
+    "palette": "ground by hour, rain and heat; orange cat, yellow sun, white cloud",
+    "type": "default"
+  },
+  "hosts": ["api.open-meteo.com", "air-quality-api.open-meteo.com"],
+  "location": true,
+  "settings": [],
+  "connector": null,
+  "updates": [
+    { "kind": "clock", "origin": "inferred", "every": 60 },
+    { "kind": "poll", "origin": "inferred", "minutes": 30 }
+  ]
+}

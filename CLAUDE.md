@@ -14,9 +14,15 @@ Widget iPhone (app Scriptable, JavaScript) yang mengubah data cuaca jadi saran s
 - Teks baru wajib ada di `TEXT.id` dan `TEXT.en`.
 - Angka hujan Open-Meteo di jam X adalah total satu jam sebelum X.
 
+## Versi Claude
+
+- `claude/widget.js` dan `claude/widget.json` adalah widget untuk app Claude, terpisah dari `langitku.js`. Batas saran ditulis di keduanya, jadi ubah di dua tempat.
+- Ubah lewat skill `iphone-widget-builder`: jalankan pemeriksanya, lalu perbarui artifact yang sudah ada. Push ke GitHub tidak memperbarui widget di HP.
+- `node --test` tidak menguji versi ini.
+
 ## Status
 
-Versi pertama sudah tampil benar di iPhone (preview medium). Tujuh tema dan menu tema lewat tap widget sudah ditambahkan. Tes logika lulus, tapi tema, menu, dan layar animasi belum dicoba di iPhone.
+Versi pertama sudah tampil benar di iPhone (preview medium). Tujuh tema dan menu tema lewat tap widget sudah ditambahkan. Tes logika lulus, tapi tema, menu, dan layar animasi belum dicoba di iPhone. Versi Claude lulus pemeriksa skill, juga belum dicoba di iPhone.
 
 ## Langkah berikut
 
