@@ -22,7 +22,7 @@ Widget iPhone (app Scriptable, JavaScript) yang mengubah data cuaca jadi saran s
 
 ## Status
 
-Versi pertama sudah tampil benar di iPhone (preview medium). Tujuh tema dan menu tema lewat tap widget sudah ditambahkan. Tes logika lulus, tapi tema, menu, dan layar animasi belum dicoba di iPhone. Versi Claude lulus pemeriksa skill, juga belum dicoba di iPhone.
+Versi pertama sudah tampil benar di iPhone (preview medium). Tujuh tema dan menu tema lewat tap widget sudah ditambahkan. Tes logika lulus. Pengguna sudah mencoba versi Scriptable dan versi Claude di iPhone, dan keduanya aman (23 Desember 2026).
 
 ## Langkah berikut
 
