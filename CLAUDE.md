@@ -27,6 +27,6 @@ Versi pertama sudah tampil benar di iPhone (preview medium). Tujuh tema dan menu
 ## Langkah berikut
 
 1. Pengguna mencoba semua tema dan menu tap di iPhone dan memilih tema bawaan.
-2. Tambah screenshot ke README dan pilih lisensi.
+2. Ganti gambar simulasi di `docs/` dengan screenshot iPhone asli, dan pilih lisensi.
 3. `git init`, commit, lalu buat repo GitHub (tanya nama dan visibilitas dulu).
 4. Ide lanjutan: widget Lock Screen, dan catat ramalan lalu bandingkan dengan kejadian nyata untuk mengukur akurasi saran.

@@ -4,6 +4,12 @@ Widget iPhone yang menjawab satu pertanyaan sebelum keluar rumah: perlu bawa apa
 
 Widget cuaca biasa menampilkan angka. Langitku mengubah angka itu jadi saran singkat, misalnya "Hujan sekitar 16:00. Bawa payung." Bisa dipakai di kota mana saja.
 
+## Tampilan
+
+![Contoh widget Langitku di Home Screen: versi Scriptable, layar animasi hujan, dan versi Claude](docs/preview-hp.png)
+
+Gambar di halaman ini adalah simulasi dari kode widget dengan data cuaca contoh, bukan foto layar iPhone. Huruf dan sebagian ikon di iPhone sedikit berbeda.
+
 ## Fitur
 
 - Lokasi otomatis dari HP, atau kota yang diketik sendiri
@@ -44,6 +50,8 @@ Kolom Parameter bersifat opsional:
 | `kucing` | Kucing yang memakai barang sesuai saran: payung, masker, atau kacamata hitam. Malam hari tidur |
 | `mochi` | Matahari, awan, atau bulan berwajah lucu |
 
+![Tujuh tema versi Scriptable saat hujan, panas terik, sore cerah, dan malam](docs/tema-scriptable.png)
+
 Cara ganti tema:
 
 - Tap widget di Home Screen, tutup layar animasi, lalu pilih dari menu. Pilihan berlaku untuk widget itu. Widget lain dengan parameter yang sama ikut berganti.
@@ -70,6 +78,8 @@ Folder `claude/` berisi versi untuk widget app Claude, tanpa Scriptable. Perlu i
 - Ada tiga tema: `kucing`, `mochi`, dan `langit`. Ganti lewat tombol palet di widget.
 - Lokasi selalu dari HP, teks hanya bahasa Indonesia, dan tidak ada layar animasi.
 - File ini tidak bisa ditempel ke Scriptable. Pemasangannya lewat artifact di Claude.
+
+![Tiga tema versi Claude saat hujan, panas terik, sore cerah, dan malam](docs/tema-claude.png)
 
 Kode kedua versi terpisah, jadi perubahan di satu versi tidak ikut ke versi lain.
 
