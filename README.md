@@ -46,10 +46,21 @@ Kolom Parameter bersifat opsional:
 
 Cara ganti tema:
 
-- Tap widget di Home Screen, lalu pilih dari menu. Pilihan berlaku untuk widget itu. Widget lain dengan parameter yang sama ikut berganti.
+- Tap widget di Home Screen, tutup layar animasi, lalu pilih dari menu. Pilihan berlaku untuk widget itu. Widget lain dengan parameter yang sama ikut berganti.
 - Jalankan script dari dalam app. Pilihan berlaku untuk semua widget.
 
 Pilihan dari menu mengalahkan tema di Parameter. Widget di Home Screen baru berganti saat iOS memperbaruinya, jadi bisa ada jeda. Tema bawaan bisa diganti di `CONFIG.theme`.
+
+## Animasi
+
+Widget iOS hanya bisa menampilkan gambar diam. Jadi geraknya dibagi dua:
+
+- Di Home Screen, tema `langit`, `bukit`, `kucing`, dan `mochi` menggambar hujan deras atau panas membakar. Susunannya berganti saat widget diperbarui.
+- Saat widget di-tap, layar penuh menampilkan animasi cuaca: hujan, petir, salju, api, awan, atau bintang. Kalau Reduce Motion di iPhone aktif, gambarnya diam.
+
+Efek panas muncul saat siang, langit cerah atau berawan sebagian, dan suhu terasa saat itu minimal 36°C (`CONFIG.heatFeels`).
+
+Untuk melihat semua animasi tanpa menunggu cuacanya, pilih "Contoh animasi" di menu.
 
 ## Aturan saran
 

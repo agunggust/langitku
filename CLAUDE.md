@@ -10,12 +10,13 @@ Widget iPhone (app Scriptable, JavaScript) yang mengubah data cuaca jadi saran s
 - Logika murni ada di bagian atas dan dites di `test.js`. Jalankan `node --test` setiap selesai mengubah.
 - Kode Scriptable (`ListWidget`, `Request`, `Location`) tidak bisa jalan di Node. Tampilan dicek pengguna di iPhone 17 Pro.
 - Gambar latar tema dilukis dengan `DrawContext`, tanpa file gambar. Tema baru: tambah ke `THEME_NAMES`, `getTheme`, dan satu fungsi `paint...`.
+- Widget tidak bisa beranimasi. Gerakan hanya ada di layar WebView (`livePage`). `animateSky` dikirim sebagai teks, jadi tidak boleh memakai apa pun dari luar fungsinya.
 - Teks baru wajib ada di `TEXT.id` dan `TEXT.en`.
 - Angka hujan Open-Meteo di jam X adalah total satu jam sebelum X.
 
 ## Status
 
-Versi pertama sudah tampil benar di iPhone (preview medium). Tujuh tema dan menu tema lewat tap widget sudah ditambahkan. Tes logika lulus, tapi tema dan menu belum dicoba di iPhone.
+Versi pertama sudah tampil benar di iPhone (preview medium). Tujuh tema dan menu tema lewat tap widget sudah ditambahkan. Tes logika lulus, tapi tema, menu, dan layar animasi belum dicoba di iPhone.
 
 ## Langkah berikut
 

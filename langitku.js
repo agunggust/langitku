@@ -10,7 +10,7 @@
 //   Tokyo|en|batik kota, bahasa, tema
 //
 // Tema: langit, bukit, batik, poster, hitam, kucing, mochi
-// Ganti tema: tap widget, lalu pilih dari menu.
+// Tap widget: layar animasi cuaca, lalu menu tema.
 
 const CONFIG = {
   theme: "langit", // dipakai kalau parameter tidak menyebut tema
@@ -43,6 +43,8 @@ const TEXT = {
     pickAll: "Tema untuk semua widget",
     delay: "Widget di Home Screen berganti saat iOS memperbaruinya.",
     close: "Selesai",
+    demo: "▶ Contoh animasi",
+    demos: { now: "Cuaca sekarang", rain: "Hujan deras", storm: "Badai petir", heat: "Panas terik", night: "Malam cerah" },
   },
   en: {
     rainNow: "Rain this hour. Take an umbrella.",
@@ -62,6 +64,8 @@ const TEXT = {
     pickAll: "Theme for all widgets",
     delay: "The Home Screen widget changes when iOS refreshes it.",
     close: "Done",
+    demo: "▶ Animation samples",
+    demos: { now: "Weather now", rain: "Heavy rain", storm: "Thunderstorm", heat: "Scorching heat", night: "Clear night" },
   },
 }
 
@@ -166,6 +170,13 @@ function skyKind(code) {
   return "clear"
 }
 
+// 0 kering, 1 ringan, 2 sedang, 3 deras
+function rainLevel(code) {
+  if (code < 51) return 0
+  if (code >= 95 || [65, 67, 75, 82, 86].includes(code)) return 3
+  return [55, 57, 63, 73, 81].includes(code) ? 2 : 1
+}
+
 function skyIcon(code, isDay) {
   return {
     storm: "cloud.bolt.rain.fill",
@@ -195,7 +206,36 @@ function skyScene(weather, now) {
   }
   const raw = (now - from) / (to - from)
   const progress = Number.isFinite(raw) ? Math.min(1, Math.max(0, raw)) : 0.5
-  return { kind: skyKind(weather.current.weather_code), phase, isDay, progress }
+  const code = weather.current.weather_code
+  const kind = skyKind(code)
+  // Panas terik dilihat dari suhu terasa saat ini, bukan puncak hari ini.
+  const hot =
+    isDay &&
+    ["clear", "partly"].includes(kind) &&
+    weather.current.apparent_temperature >= CONFIG.heatFeels
+  return { kind, phase, isDay, progress, rain: rainLevel(code), hot, seed: Math.floor(now / 60) }
+}
+
+// Cuaca pura-pura untuk melihat contoh animasi.
+function demoWeather(data, name) {
+  const { weather } = data
+  const change = {
+    rain: { weather_code: 65, is_day: 1, temperature_2m: 25, apparent_temperature: 28 },
+    storm: { weather_code: 95, is_day: 0, temperature_2m: 24, apparent_temperature: 27 },
+    heat: { weather_code: 0, is_day: 1, temperature_2m: 36, apparent_temperature: 42 },
+    night: { weather_code: 0, is_day: 0, temperature_2m: 25, apparent_temperature: 27 },
+  }[name]
+  if (!change) return data
+  const wet = name === "rain" || name === "storm"
+  const h = weather.hourly
+  const hourly = {
+    time: h.time,
+    precipitation_probability: h.time.map(() => (wet ? 90 : 0)),
+    precipitation: h.time.map(() => (wet ? 6 : 0)),
+    apparent_temperature: h.time.map(() => change.apparent_temperature),
+    uv_index: h.time.map(() => (name === "heat" ? 11 : 0)),
+  }
+  return { ...data, weather: { ...weather, hourly, current: { ...weather.current, ...change } } }
 }
 
 function weatherUrl(lat, lon) {
@@ -394,17 +434,120 @@ function artSpot(W, H, family) {
   return { x: W * 0.81, y: H * 0.29, s: 40 }
 }
 
+// ---------- Efek cuaca ----------
+
+// Acak yang bisa diulang. Benihnya ganti tiap menit, jadi gambar beda tiap refresh.
+function random(seed) {
+  let n = (seed % 2147483646) + 1
+  return () => (n = (n * 16807) % 2147483647) / 2147483647
+}
+
+// Hujan atau salju di seluruh latar. floor = tinggi permukaan tempat air jatuh.
+function downpour(ctx, W, H, scene, hex, floor) {
+  if (!isWet(scene)) return
+  const next = random(scene.seed)
+  const count = Math.round(((W * H) / 1500) * [0.7, 0.7, 1.2, 1.9][scene.rain])
+  for (let i = 0; i < count; i++) {
+    const x = next() * (W + 20)
+    const y = next() * floor
+    const near = next()
+    // Lebih samar di kiri, supaya teks tetap terbaca.
+    const alpha = (0.2 + near * 0.45) * (x < W * 0.68 ? 0.45 : 1)
+    if (scene.kind === "snow") dot(ctx, x, y, 0.8 + near * 1.6, new Color(hex, alpha + 0.15))
+    else {
+      const long = Math.min(7 + near * 15, floor - y)
+      line(ctx, [[x, y], [x - long * 0.28, y + long]], new Color(hex, alpha), 0.6 + near * 0.9)
+    }
+  }
+  if (scene.kind === "snow") return
+  // Riak dan cipratan
+  for (let i = 0; i < Math.round((W / 26) * (0.6 + scene.rain * 0.3)); i++) {
+    const x = next() * W
+    const y = floor + next() * (H - floor)
+    const r = 4 + next() * 10
+    line(ctx, arcPoints(x, y, r, r * 0.28, 0, Math.PI * 2), new Color(hex, 0.3), 0.8)
+    for (const side of [-1, 0, 1])
+      dot(ctx, x + side * r * 0.5, y - 3 - next() * 5, 0.8, new Color(hex, 0.55))
+  }
+}
+
+// Satu lidah api, u dari 0 sampai 1. Ujungnya condong ke satu sisi.
+const tongue = (u) => (u < 0.62 ? (u / 0.62) ** 2.2 : ((1 - u) / 0.38) ** 1.4)
+
+function flameRing(ctx, x, y, r, reach, count, next, hex) {
+  const points = []
+  const turn = next() * 6
+  for (let k = 0; k < count; k++) {
+    const tall = reach * (0.45 + next() * 0.55)
+    for (let i = 0; i < 10; i++) {
+      const t = turn + ((k + i / 10) / count) * Math.PI * 2
+      const far = r * (1 + tall * tongue(i / 10))
+      points.push([x + far * Math.cos(t), y + far * Math.sin(t)])
+    }
+  }
+  polygon(ctx, points, new Color(hex))
+}
+
+function burningSun(ctx, x, y, r, scene) {
+  const next = random(scene.seed)
+  glow(ctx, x, y, r * 1.25, "#ffb347")
+  flameRing(ctx, x, y, r, 0.75, 13, next, "#ff5a1f")
+  flameRing(ctx, x, y, r * 0.95, 0.5, 11, next, "#ff9a2b")
+  dot(ctx, x, y, r * 0.9, new Color("#ffd04a"))
+  dot(ctx, x, y, r * 0.62, new Color("#fff0b3"))
+}
+
+// Api menjalar dari dasar, base = garis bawah api.
+function groundFire(ctx, W, base, tall, scene, layers) {
+  const next = random(scene.seed + 5)
+  for (const [hex, alpha, scale] of layers) {
+    const points = [[0, base]]
+    let x = -next() * 20
+    while (x < W) {
+      const wide = 16 + next() * 22
+      const high = tall * scale * (0.35 + next() * 0.65)
+      for (let i = 0; i < 10; i++)
+        points.push([x + (wide * i) / 10, base - high * tongue(i / 10) - tall * scale * 0.12])
+      x += wide
+    }
+    points.push([W, base])
+    polygon(ctx, points, new Color(hex, alpha))
+  }
+}
+
+// Udara bergelombang karena panas
+function heatWaves(ctx, W, H, scene, hex) {
+  const next = random(scene.seed + 9)
+  for (let i = 0; i < 9; i++) {
+    const x = W * (0.08 + next() * 0.9)
+    const y = H * (0.3 + next() * 0.45)
+    const points = []
+    for (let k = 0; k <= 24; k++) points.push([x + Math.sin(k * 0.62) * 2.6, y - k * 1.4])
+    line(ctx, points, new Color(hex, 0.16), 1.6)
+  }
+}
+
 // ---------- Tema ----------
 
-function paintLangit(ctx, W, H, scene, family) {
+function langitSky(scene) {
+  if (scene.hot) return ["#6e1a1c", "#b33a1c", "#cf5a1a"]
   const gloomy = isGloomy(scene)
-  const sky = {
+  return {
     dawn: gloomy ? ["#3a4058", "#6b6076", "#8a6a6c"] : ["#35387a", "#8a5089", "#bf6358"],
     day: gloomy ? ["#2f4a66", "#54728c"] : ["#1258a8", "#2f80c0"],
     dusk: gloomy ? ["#2e3048", "#62506a", "#855a5c"] : ["#292a68", "#8a3f74", "#c25a42"],
     night: gloomy ? ["#10151f", "#2c3546"] : ["#070d26", "#252c62"],
   }[scene.phase]
-  gradient(ctx, W, H, sky)
+}
+
+function paintLangit(ctx, W, H, scene, family) {
+  const gloomy = isGloomy(scene)
+  gradient(ctx, W, H, langitSky(scene))
+  downpour(ctx, W, H, scene, "#cfe6ff", H * 0.87)
+  if (scene.hot) {
+    heatWaves(ctx, W, H, scene, "#ffe2aa")
+    groundFire(ctx, W, H, H * 0.3, scene, [["#e2521a", 0.55, 1], ["#a92a12", 0.9, 0.62]])
+  }
 
   const { x, y, s } = artSpot(W, H, family)
   if (!scene.isDay && !gloomy) stars(ctx, W, H * 0.8, 60)
@@ -413,8 +556,9 @@ function paintLangit(ctx, W, H, scene, family) {
     const r = s * (covered ? 0.48 : 0.62)
     const sx = covered ? x + s * 0.5 : x
     const sy = covered ? y - s * 0.52 : y
-    glow(ctx, sx, sy, r, scene.isDay ? "#ffd970" : "#cfd8ff")
-    if (scene.isDay) dot(ctx, sx, sy, r, new Color("#ffcf4d"))
+    if (!scene.hot) glow(ctx, sx, sy, r, scene.isDay ? "#ffd970" : "#cfd8ff")
+    if (scene.hot) burningSun(ctx, sx, sy, r, scene)
+    else if (scene.isDay) dot(ctx, sx, sy, r, new Color("#ffcf4d"))
     else crescent(ctx, sx, sy, r, "#f4efd8")
   }
   if (scene.kind === "clear") return
@@ -435,7 +579,8 @@ function paintBukit(ctx, W, H, scene, family) {
     day: { sky: ["#175a68", "#37847f"], hills: ["#25706a", "#17534f", "#0d3737"], disc: "#ffe08a" },
     dusk: { sky: ["#44295c", "#c0553f"], hills: ["#85384a", "#572742", "#2f1830"], disc: "#ffbf69" },
     night: { sky: ["#0b1430", "#27406b"], hills: ["#1f3358", "#142441", "#0a1529"], disc: "#f3efda" },
-  }[scene.phase]
+    hot: { sky: ["#7d231c", "#c4501f"], hills: ["#a13a1c", "#6c2318", "#3a1311"], disc: "#ffd04a" },
+  }[scene.hot ? "hot" : scene.phase]
   gradient(ctx, W, H, p.sky)
   if (scene.phase === "night") stars(ctx, W, H * 0.45, 40)
   const spot = artSpot(W, H, family)
@@ -444,8 +589,9 @@ function paintBukit(ctx, W, H, scene, family) {
   const drop = family === "medium" ? 0 : 0.17
   // Small terlalu sempit untuk cakram, cukup warna langit dan bukit.
   if (family !== "small") {
-    glow(ctx, x, y, s * 0.7, p.disc)
-    if (scene.isDay) dot(ctx, x, y, s * 0.7, new Color(p.disc))
+    if (!scene.hot) glow(ctx, x, y, s * 0.7, p.disc)
+    if (scene.hot) burningSun(ctx, x, y, s * 0.6, scene)
+    else if (scene.isDay) dot(ctx, x, y, s * 0.7, new Color(p.disc))
     else crescent(ctx, x, y, s * 0.7, p.disc)
     if (isGloomy(scene) || scene.kind === "partly")
       cloud(ctx, x - s * 0.3, y + s * 0.45, s * 0.7, scene.isDay ? "#e9eee9" : "#8794b3")
@@ -462,13 +608,8 @@ function paintBukit(ctx, W, H, scene, family) {
     points.push([W, H])
     polygon(ctx, points, new Color(p.hills[i]))
   })
-  if (isWet(scene))
-    for (let i = 0; i < 34; i++) {
-      const px = W * 0.66 + ((i * 47) % (W * 0.36))
-      const py = (i * 31) % (H * 0.62)
-      if (scene.kind === "snow") dot(ctx, px, py, 1.3, new Color("#ffffff", 0.7))
-      else line(ctx, [[px, py], [px - 4, py + 11]], new Color("#ffffff", 0.35), 1)
-    }
+  if (scene.hot) heatWaves(ctx, W, H, scene, "#ffe2aa")
+  downpour(ctx, W, H, scene, "#ffffff", H * 0.88)
 }
 
 // Motif kawung: empat kelopak mengelilingi satu titik.
@@ -592,6 +733,7 @@ function face(ctx, x, y, s, mood) {
 }
 
 function cuteColors(scene) {
+  if (scene.hot) return { paper: "#ffb27d", ground: "#ec7445", ink: "#4a1710", mark: "#a32313" }
   if (!scene.isDay) return { paper: "#393565", ground: "#28254c", ink: "#fff3df", mark: "#ffc9d6" }
   if (isGloomy(scene)) return { paper: "#c5daf0", ground: "#95b6d8", ink: "#27344f", mark: "#27344f" }
   if (scene.phase !== "day") return { paper: "#ffc9b5", ground: "#f09f8e", ink: "#4d2533", mark: "#4d2533" }
@@ -603,6 +745,15 @@ function umbrella(ctx, x, y, r) {
   polygon(ctx, arcPoints(x, y, r, r * 0.72, Math.PI, Math.PI * 2), new Color("#ff6f7d"))
   polygon(ctx, arcPoints(x, y, r * 0.36, r * 0.72, Math.PI, Math.PI * 2), new Color("#ff97a0"))
   dot(ctx, x, y - r * 0.74, r * 0.06, new Color("#7a4b3a"))
+}
+
+// Keringat menetes dari dahi
+function sweat(ctx, x, y, r) {
+  for (const [dx, dy, k] of [[-0.98, -0.42, 1], [1.02, -0.3, 0.85], [1.22, 0.12, 0.65]]) {
+    const [px, py, s] = [x + dx * r, y + dy * r, r * 0.13 * k]
+    polygon(ctx, [[px, py - s * 2.3], [px + s * 0.9, py - s * 0.4], [px - s * 0.9, py - s * 0.4]], new Color("#4fb4f0"))
+    dot(ctx, px, py, s, new Color("#4fb4f0"))
+  }
 }
 
 // x, y = tengah kepala. r = tinggi setengah kepala.
@@ -668,14 +819,13 @@ function paintKucing(ctx, W, H, scene, family) {
     large: { x: 250, y: 280, r: 56, table: 340 },
   }[family] || { x: 302, y: 104, r: 32, table: 138 }
   if (!scene.isDay) stars(ctx, W, table, family === "large" ? 60 : 30)
-  if (isWet(scene) && family !== "small")
-    for (let i = 0; i < 16; i++) {
-      const px = W * 0.7 + ((i * 41) % (W * 0.3))
-      const py = family === "medium" ? (i * 37) % table : table * 0.55 + ((i * 37) % (table * 0.45))
-      if (scene.kind === "snow") dot(ctx, px, py, 1.6, new Color("#ffffff"))
-      else line(ctx, [[px, py], [px - 2, py + 8]], new Color(scene.isDay ? "#6f9fd0" : "#8f9ae0"), 1.6)
-    }
+  downpour(ctx, W, H, scene, scene.kind === "snow" ? "#ffffff" : scene.isDay ? "#4f86c0" : "#9fb0ff", table)
+  if (scene.hot) {
+    heatWaves(ctx, W, H, scene, "#ffffff")
+    groundFire(ctx, W, table + 1, H * 0.16, scene, [["#ff8a3d", 0.75, 1], [c.ground, 1, 0.6]])
+  }
   cat(ctx, x, y, r, scene.wear)
+  if (scene.hot) sweat(ctx, x, y, r)
   if (scene.wear.asleep)
     for (const [i, k] of [0.2, 0.28, 0.36].entries()) {
       const zx = x + r * (0.95 + i * 0.13)
@@ -691,13 +841,18 @@ function paintKucing(ctx, W, H, scene, family) {
 // Matahari, awan, atau bulan berwajah.
 function paintMochi(ctx, W, H, scene, family) {
   const c = cuteColors(scene)
-  const paper = scene.isDay && !isGloomy(scene) && scene.phase === "day" ? "#ffd6e2" : c.paper
+  const paper = scene.isDay && !isGloomy(scene) && !scene.hot && scene.phase === "day" ? "#ffd6e2" : c.paper
   ctx.setFillColor(new Color(paper))
   ctx.fillRect(new Rect(0, 0, W, H))
   for (let row = 0; row * 17 < H + 17; row++)
     for (let px = row % 2 ? 17 : 0; px < W + 17; px += 34)
       dot(ctx, px, row * 17, 2.2, new Color("#ffffff", scene.isDay ? 0.35 : 0.07))
 
+  downpour(ctx, W, H, scene, scene.kind === "snow" ? "#ffffff" : scene.isDay ? "#4f86c0" : "#9fb0ff", H * 0.88)
+  if (scene.hot) {
+    heatWaves(ctx, W, H, scene, "#ffffff")
+    groundFire(ctx, W, H, H * 0.2, scene, [["#ff9a52", 0.8, 1], ["#ffcb8a", 0.8, 0.6]])
+  }
   const { x, y, r } = {
     small: { x: 136, y: 136, r: 19 },
     large: { x: 245, y: 256, r: 68 },
@@ -710,7 +865,11 @@ function paintMochi(ctx, W, H, scene, family) {
     if (isWet(scene)) fallFrom(ctx, x, cy, r * 1.05, scene, scene.isDay ? "#4f8fd6" : "#9fb0ff")
     return
   }
-  if (scene.isDay) {
+  if (scene.hot) {
+    burningSun(ctx, x, y, r * 0.85, scene)
+    face(ctx, x, y - r * 0.05, r * 0.32, "grumpy")
+    sweat(ctx, x, y, r * 0.75)
+  } else if (scene.isDay) {
     for (let i = 0; i < 12; i++) {
       const t = (i / 12) * Math.PI * 2
       dot(ctx, x + r * Math.cos(t), y + r * Math.sin(t), r * 0.19, new Color("#ff9f5a"))
@@ -845,7 +1004,7 @@ function drawWidget(data, lang, family, themeName, tapUrl) {
   if (tapUrl) w.url = tapUrl
 
   if (!data) {
-    const scene = { kind: "clear", phase: "night", isDay: false, progress: 0.5, wear: outfit([], false) }
+    const scene = { kind: "clear", phase: "night", isDay: false, progress: 0.5, rain: 0, hot: false, seed: 1, wear: outfit([], false) }
     const theme = getTheme(themeName, scene)
     w.backgroundImage = paintBackground(theme, scene, family)
     addText(w, "Langitku", theme.title(14), theme)
@@ -923,6 +1082,304 @@ function drawWidget(data, lang, family, themeName, tapUrl) {
   return w
 }
 
+// ---------- Layar animasi (WebView) ----------
+
+const ADVICE_EMOJI = {
+  "umbrella.fill": "☂️",
+  "aqi.high": "😷",
+  "aqi.medium": "😷",
+  "sun.max.fill": "🧴",
+  "thermometer.sun.fill": "🥤",
+  "checkmark.circle.fill": "✅",
+}
+
+function livePage(data, lang, now) {
+  const t = TEXT[lang]
+  const { weather, air, place } = data
+  const c = weather.current
+  const offset = weather.utc_offset_seconds
+  const scene = skyScene(weather, now)
+  const aqi = air && air.current ? air.current.us_aqi : null
+  const info = {
+    ...scene,
+    gloomy: isGloomy(scene),
+    sky: langitSky(scene),
+    text: {
+      place: place.name,
+      temp: `${Math.round(c.temperature_2m)}°`,
+      extra:
+        `${t.feels} ${Math.round(c.apparent_temperature)}°` +
+        (aqi == null ? "" : `  ·  AQI ${Math.round(aqi)}`),
+      advice: buildAdvice(weather, air, now, lang)
+        .map((a) => `${ADVICE_EMOJI[a.icon] || "ℹ️"}  ${a.text}`)
+        .join("\n"),
+      sun: `☀️ ${clock(weather.daily.sunrise[0], offset)}   🌙 ${clock(weather.daily.sunset[0], offset)}`,
+    },
+  }
+  // Tanda < diamankan supaya nama tempat tidak bisa menutup tag script.
+  const json = JSON.stringify(info).replace(/</g, "\\u003c")
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:${info.sky[0]}}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+main{position:relative;padding:calc(env(safe-area-inset-top) + 68px) 26px 0;color:#fff;
+font-family:ui-rounded,-apple-system,"Segoe UI",sans-serif;text-shadow:0 1px 5px rgba(0,0,0,.45)}
+#place{font-size:20px;font-weight:600}
+#temp{font-size:104px;font-weight:700;line-height:1.05}
+#extra{font-size:18px;font-weight:500;white-space:pre-wrap}
+#advice{margin-top:20px;font-size:18px;font-weight:600;line-height:1.6;white-space:pre-line}
+#sun{margin-top:6px;font-size:16px;font-weight:500;white-space:pre}
+</style></head><body><canvas id="sky"></canvas>
+<main><div id="place"></div><div id="temp"></div><div id="extra"></div><div id="sun"></div><div id="advice"></div></main>
+<script>(${animateSky.toString()})(${json})</script></body></html>`
+}
+
+// Fungsi ini dikirim sebagai teks ke WebView. Jangan pakai apa pun dari luar fungsi.
+function animateSky(info) {
+  for (const id of Object.keys(info.text)) document.getElementById(id).textContent = info.text[id]
+  const canvas = document.getElementById("sky")
+  const g = canvas.getContext("2d")
+  const between = (a, b) => a + Math.random() * (b - a)
+  const many = (n, make) => Array.from({ length: n }, make)
+  const wet = ["rain", "storm"].includes(info.kind)
+  let W, H, sky
+  function resize() {
+    const scale = Math.min(window.devicePixelRatio || 1, 2)
+    W = window.innerWidth
+    H = window.innerHeight
+    canvas.width = W * scale
+    canvas.height = H * scale
+    g.setTransform(scale, 0, 0, scale, 0, 0)
+    sky = g.createLinearGradient(0, 0, 0, H)
+    info.sky.forEach((hex, i) => sky.addColorStop(i / (info.sky.length - 1), hex))
+  }
+  resize()
+  window.addEventListener("resize", resize)
+
+  // Bola cahaya lembut, digambar sekali lalu dipakai berulang.
+  function softBall(rgb) {
+    const ball = document.createElement("canvas")
+    ball.width = ball.height = 64
+    const b = ball.getContext("2d")
+    const fade = b.createRadialGradient(32, 32, 0, 32, 32, 32)
+    fade.addColorStop(0, `rgba(${rgb},1)`)
+    fade.addColorStop(1, `rgba(${rgb},0)`)
+    b.fillStyle = fade
+    b.fillRect(0, 0, 64, 64)
+    return ball
+  }
+  const balls = { young: softBall("255,214,90"), mid: softBall("255,122,28"), old: softBall("200,38,16"), pale: softBall("255,240,200") }
+  function ball(kind, x, y, r, alpha) {
+    g.globalAlpha = Math.max(0, Math.min(1, alpha))
+    g.drawImage(balls[kind], x - r, y - r, r * 2, r * 2)
+    g.globalAlpha = 1
+  }
+  function circle(x, y, r, color) {
+    g.fillStyle = color
+    g.beginPath()
+    g.arc(x, y, r, 0, Math.PI * 2)
+    g.fill()
+  }
+
+  const speed = [1, 1, 1.15, 1.35][info.rain]
+  const drops = many(wet ? [0, 130, 230, 360][info.rain] : 0, () => ({ x: Math.random(), y: Math.random(), near: Math.random() }))
+  const flakes = many(info.kind === "snow" ? 150 : 0, () => ({ x: Math.random(), y: Math.random(), near: Math.random(), sway: between(0, 6) }))
+  const stars = many(!info.isDay && !info.gloomy ? 110 : 0, () => ({ x: Math.random(), y: Math.random() * 0.8, r: between(0.5, 1.7), beat: between(0, 6) }))
+  const cloudCount = { clear: 0, partly: 3, cloud: 7, fog: 5, rain: 7, storm: 8, snow: 6 }[info.kind]
+  const clouds = many(cloudCount, (_, i) => ({ x: between(-0.2, 1.1), y: info.gloomy ? 0.1 + (i % 5) * 0.08 : 0.64 + (i % 3) * 0.05, s: info.gloomy ? between(0.34, 0.6) : between(0.18, 0.28), v: between(0.006, 0.02), back: i % 2 }))
+  const flames = many(info.hot ? 230 : 0, () => ({ life: Math.random() * -1 }))
+  const embers = many(info.hot ? 46 : 0, () => ({ x: Math.random(), y: Math.random(), v: between(0.06, 0.2), beat: between(0, 6) }))
+  const ripples = []
+  let time = 0
+  let flash = 0
+  let nextFlash = 1.5
+  let bolt = []
+
+  function drawSun(x, y, r) {
+    if (!info.isDay) {
+      ball("pale", x, y, r * 2.4, 0.3 + 0.05 * Math.sin(time))
+      circle(x, y, r * 0.9, "#f4efd8")
+      circle(x - r * 0.3, y - r * 0.25, r * 0.16, "#ded6b4")
+      circle(x + r * 0.3, y + r * 0.2, r * 0.22, "#ded6b4")
+      circle(x - r * 0.12, y + r * 0.45, r * 0.1, "#ded6b4")
+      return
+    }
+    ball(info.hot ? "mid" : "young", x, y, r * (2.9 + 0.15 * Math.sin(time * 2)), 0.75)
+    if (info.hot) {
+      for (const [color, size, reach, count, spin] of [["#ff4a17", 1, 0.8, 13, 0.25], ["#ff9226", 0.96, 0.5, 11, -0.35]]) {
+        g.fillStyle = color
+        g.beginPath()
+        for (let k = 0; k < count; k++)
+          for (let i = 0; i < 10; i++) {
+            const u = i / 10
+            const curl = u < 0.62 ? Math.pow(u / 0.62, 2.2) : Math.pow((1 - u) / 0.38, 1.4)
+            const tall = reach * (0.62 + 0.38 * Math.sin(time * 5 + k * 2.4))
+            const a = ((k + u) / count) * Math.PI * 2 + time * spin
+            const far = r * size * (1 + tall * curl)
+            g.lineTo(x + far * Math.cos(a), y + far * Math.sin(a))
+          }
+        g.fill()
+      }
+    } else {
+      g.save()
+      g.translate(x, y)
+      g.rotate(time * 0.12)
+      g.fillStyle = "rgba(255,224,130,.35)"
+      for (let i = 0; i < 12; i++) {
+        g.rotate(Math.PI / 6)
+        const long = r * (1.55 + 0.12 * Math.sin(time * 2 + i))
+        g.beginPath()
+        g.moveTo(r * 1.1, -r * 0.09)
+        g.lineTo(long, 0)
+        g.lineTo(r * 1.1, r * 0.09)
+        g.fill()
+      }
+      g.restore()
+    }
+    circle(x, y, r * 0.92, "#ffcf4d")
+    if (info.hot) ball("pale", x, y, r * 0.95, 0.95)
+  }
+
+  function drawCloud(c) {
+    const s = c.s * W
+    const x = c.x * W
+    const y = c.y * H
+    g.fillStyle = info.isDay ? (info.gloomy ? (c.back ? "#46607a" : "#587189") : "#ffffff") : info.gloomy ? (c.back ? "#1d2433" : "#2c3548") : "#69769a"
+    g.globalAlpha = info.kind === "fog" ? 0.55 : 0.96
+    g.beginPath()
+    for (const [dx, dy, r] of [[-0.62, -0.3, 0.3], [-0.18, -0.56, 0.44], [0.34, -0.44, 0.36], [0.7, -0.26, 0.26]]) {
+      g.moveTo(x + (dx + r) * s, y + dy * s)
+      g.arc(x + dx * s, y + dy * s, r * s, 0, Math.PI * 2)
+    }
+    g.rect(x - s * 0.62, y - s * 0.4, s * 1.32, s * 0.4)
+    g.fill()
+    g.globalAlpha = 1
+  }
+
+  function lightning(dt) {
+    nextFlash -= dt
+    if (nextFlash <= 0) {
+      // Satu kilat pelan tiap beberapa detik, tidak berkedip cepat.
+      flash = 1
+      nextFlash = between(4, 8)
+      let x = W * between(0.3, 0.8)
+      bolt = [[x, H * 0.4]]
+      for (let y = 0.45; y < 0.95; y += 0.05) bolt.push([(x += between(-26, 26)), H * y])
+    }
+    if (flash <= 0) return
+    g.fillStyle = `rgba(214,226,255,${flash * 0.3})`
+    g.fillRect(0, 0, W, H)
+    g.strokeStyle = `rgba(255,244,190,${flash})`
+    g.lineWidth = 3.5
+    g.beginPath()
+    bolt.forEach(([x, y]) => g.lineTo(x, y))
+    g.stroke()
+    flash -= dt * 1.6
+  }
+
+  function rainfall(dt) {
+    const ground = H * 0.9
+    g.fillStyle = "rgba(12,24,42,.28)"
+    g.fillRect(0, ground, W, H - ground)
+    g.lineCap = "round"
+    for (const d of drops) {
+      d.y += dt * speed * (0.9 + d.near * 0.9)
+      d.x -= dt * 0.16
+      const stop = (ground + d.near * (H - ground)) / H
+      if (d.y > stop) {
+        if (ripples.length < 90) ripples.push({ x: d.x * W, y: stop * H, age: 0, r: 5 + d.near * 13 })
+        d.y = between(-0.2, 0)
+        d.x = between(0, 1.25)
+      }
+      const long = 12 + d.near * 24
+      g.strokeStyle = `rgba(205,226,255,${0.18 + d.near * 0.45})`
+      g.lineWidth = 0.8 + d.near * 1.3
+      g.beginPath()
+      g.moveTo(d.x * W, d.y * H)
+      g.lineTo(d.x * W + long * 0.17, d.y * H - long)
+      g.stroke()
+    }
+    for (let i = ripples.length - 1; i >= 0; i--) {
+      const p = ripples[i]
+      p.age += dt * 2.2
+      if (p.age >= 1) {
+        ripples.splice(i, 1)
+        continue
+      }
+      g.strokeStyle = `rgba(205,226,255,${0.6 * (1 - p.age)})`
+      g.lineWidth = 1.2
+      g.beginPath()
+      g.ellipse(p.x, p.y, p.r * p.age, p.r * p.age * 0.3, 0, 0, Math.PI * 2)
+      g.stroke()
+      const jump = Math.sin(p.age * Math.PI) * p.r * 0.8
+      for (const side of [-1, 1]) circle(p.x + side * p.r * p.age * 0.7, p.y - jump, 1.1, `rgba(225,238,255,${0.8 * (1 - p.age)})`)
+    }
+  }
+
+  function fire(dt) {
+    // Udara bergelombang
+    g.lineWidth = 3
+    for (let i = 0; i < 9; i++) {
+      const rise = (time * 0.12 + i / 9) % 1
+      const x = W * (((i * 0.37) % 1) * 0.9 + 0.05)
+      g.strokeStyle = `rgba(255,226,170,${0.2 * Math.sin(rise * Math.PI)})`
+      g.beginPath()
+      for (let k = 0; k <= 30; k++) g.lineTo(x + Math.sin(k * 0.4 + time * 4) * 6, H * (0.95 - rise * 0.6) - k * 4)
+      g.stroke()
+    }
+    g.globalCompositeOperation = "lighter"
+    for (const f of flames) {
+      f.life += dt * (f.fade || 1)
+      if (f.life < 0) continue
+      if (!f.fade || f.life >= 1) Object.assign(f, { x: between(-10, W + 10), y: H + 24, v: H * between(0.14, 0.42), r: between(24, 56), fade: between(0.6, 1.3), life: 0, beat: between(0, 6) })
+      f.y -= f.v * dt
+      f.x += Math.sin(time * 5 + f.beat) * 24 * dt
+      const age = f.life
+      ball(age < 0.25 ? "young" : age < 0.6 ? "mid" : "old", f.x, f.y, f.r * (1.1 - age * 0.75), (1 - age) * 0.42)
+    }
+    for (const e of embers) {
+      e.y -= e.v * dt
+      if (e.y < 0.2) Object.assign(e, { y: 1.02, x: Math.random() })
+      ball("young", e.x * W + Math.sin(time * 2 + e.beat) * 14, e.y * H, 4, (e.y - 0.2) * 1.5)
+    }
+    g.globalCompositeOperation = "source-over"
+  }
+
+  function frame(dt) {
+    time += dt
+    g.fillStyle = sky
+    g.fillRect(0, 0, W, H)
+    for (const s of stars) circle(s.x * W, s.y * H, s.r, `rgba(255,255,255,${0.55 + 0.4 * Math.sin(time * 1.6 + s.beat)})`)
+    if (["clear", "partly"].includes(info.kind)) drawSun(W * 0.62, H * 0.6 + Math.sin(time * 0.7) * 4, Math.min(W * 0.2, H * 0.12))
+    for (const c of clouds) {
+      c.x += c.v * dt
+      if (c.x > 1.4) c.x = -0.4
+      drawCloud(c)
+    }
+    if (info.kind === "storm") lightning(dt)
+    if (wet) rainfall(dt)
+    for (const f of flakes) {
+      f.y = f.y > 1.02 ? -0.02 : f.y + dt * (0.05 + f.near * 0.09)
+      circle(f.x * W + Math.sin(time + f.sway) * 14, f.y * H, 1.2 + f.near * 2.6, `rgba(255,255,255,${0.4 + f.near * 0.5})`)
+    }
+    if (info.hot) fire(dt)
+  }
+
+  // Ikuti setelan Reduce Motion di iPhone: satu gambar diam saja.
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    for (let i = 0; i < 90; i++) frame(1 / 30)
+    return
+  }
+  let last = performance.now()
+  function loop(now) {
+    frame(Math.min(0.05, Math.max(0, (now - last) / 1000)))
+    last = now
+    requestAnimationFrame(loop)
+  }
+  requestAnimationFrame(loop)
+}
+
 // Tap widget membuka script ini lagi, sambil membawa parameter dan ukurannya.
 function tapUrl(param, family) {
   const url = URLScheme.forRunningScript()
@@ -940,16 +1397,47 @@ async function main() {
     Script.setWidget(drawWidget(data, lang, family, theme, tapUrl(param, family)))
   } else {
     const query = args.queryParameters || {}
-    await themeMenu(query.param ?? args.widgetParameter ?? null, query.family || "medium")
+    const param = query.param ?? args.widgetParameter ?? null
+    const { city, lang } = parseParam(param)
+    const loading = loadData(city, lang)
+    if (param != null) await showLive(await loading, lang)
+    await themeMenu(param, query.family || "medium", loading)
   }
   Script.complete()
 }
 
+async function showLive(data, lang) {
+  if (!data) return
+  const web = new WebView()
+  await web.loadHTML(livePage(data, lang, Date.now() / 1000))
+  await web.present(true)
+}
+
+async function presentWidget(widget, family) {
+  if (family === "small") await widget.presentSmall()
+  else if (family === "large") await widget.presentLarge()
+  else await widget.presentMedium()
+}
+
+// Tampilkan animasi contoh, lalu widget dengan cuaca yang sama.
+async function demoMenu(data, lang, family, theme) {
+  if (!data) return
+  const names = Object.keys(TEXT[lang].demos)
+  const menu = new Alert()
+  menu.title = TEXT[lang].demo
+  for (const name of names) menu.addAction(TEXT[lang].demos[name])
+  menu.addCancelAction(TEXT[lang].close)
+  const pick = await menu.presentSheet()
+  if (pick < 0) return
+  const sample = demoWeather(data, names[pick])
+  await showLive(sample, lang)
+  await presentWidget(drawWidget(sample, lang, family, theme), family)
+}
+
 // Pilihan langsung disimpan, lalu contohnya ditampilkan. Tutup contoh untuk memilih lagi.
-async function themeMenu(param, family) {
-  const { city, lang } = parseParam(param)
+async function themeMenu(param, family, loading) {
+  const { lang } = parseParam(param)
   const t = TEXT[lang]
-  const loading = loadData(city, lang)
   while (true) {
     const picks = readCache(picksPath())
     const current = chooseTheme(picks, param)
@@ -957,15 +1445,17 @@ async function themeMenu(param, family) {
     menu.title = param == null ? t.pickAll : t.pickOne
     menu.message = t.delay
     for (const name of THEME_NAMES) menu.addAction(name === current ? `✓ ${name}` : name)
+    menu.addAction(t.demo)
     menu.addCancelAction(t.close)
     const pick = await menu.presentSheet()
     if (pick < 0) return
+    if (pick === THEME_NAMES.length) {
+      await demoMenu(await loading, lang, family, current)
+      continue
+    }
     const theme = THEME_NAMES[pick]
     FileManager.local().writeString(picksPath(), JSON.stringify(savePick(picks, param, theme)))
-    const widget = drawWidget(await loading, lang, family, theme)
-    if (family === "small") await widget.presentSmall()
-    else if (family === "large") await widget.presentLarge()
-    else await widget.presentMedium()
+    await presentWidget(drawWidget(await loading, lang, family, theme), family)
   }
 }
 
@@ -983,6 +1473,8 @@ else
     chooseTheme,
     savePick,
     outfit,
+    demoWeather,
+    livePage,
     weatherUrl,
     airUrl,
   }
